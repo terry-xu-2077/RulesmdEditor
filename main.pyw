@@ -16,6 +16,24 @@ import re
 import requests
 
 
+def enable_high_dpi():
+    os.environ.setdefault('QT_AUTO_SCREEN_SCALE_FACTOR', '1')
+    os.environ.setdefault('QT_ENABLE_HIGHDPI_SCALING', '1')
+
+    high_dpi_attrs = [
+        'AA_EnableHighDpiScaling',
+        'AA_UseHighDpiPixmaps',
+    ]
+
+    for attr_name in high_dpi_attrs:
+        if hasattr(QtCore.Qt, attr_name):
+            QtWidgets.QApplication.setAttribute(getattr(QtCore.Qt, attr_name), True)
+
+    if hasattr(QtCore.Qt, 'HighDpiScaleFactorRoundingPolicy'):
+        policy = QtCore.Qt.HighDpiScaleFactorRoundingPolicy.PassThrough
+        QtWidgets.QApplication.setHighDpiScaleFactorRoundingPolicy(policy)
+
+
 def get_OptionCategory():
     op = rulesParser('Resources/OptionCategory.ini')
     result = {
@@ -1462,6 +1480,7 @@ class rulesmdEditor(Ui_MainWindow, QtWidgets.QMainWindow, myIniClass):
 
 if __name__ == '__main__':
     os.chdir(os.path.split(sys.argv[0])[0])
+    enable_high_dpi()
     translator = QtCore.QTranslator()
     translator.load('./Resources/qt_zh_CN.qm')
     app = QtWidgets.QApplication(sys.argv)

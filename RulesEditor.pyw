@@ -9,13 +9,29 @@ from subprocess import Popen
 from myTools import *
 from LinkNode import linkNode
 from ra2RulesParser import rulesParser
-from appInfo import send_to_server, user_hash
-from appInfo import get_now_timestamp
 import webbrowser
 import sys
 import os
 import re
 import requests
+
+
+def enable_high_dpi():
+    os.environ.setdefault('QT_AUTO_SCREEN_SCALE_FACTOR', '1')
+    os.environ.setdefault('QT_ENABLE_HIGHDPI_SCALING', '1')
+
+    high_dpi_attrs = [
+        'AA_EnableHighDpiScaling',
+        'AA_UseHighDpiPixmaps',
+    ]
+
+    for attr_name in high_dpi_attrs:
+        if hasattr(QtCore.Qt, attr_name):
+            QtWidgets.QApplication.setAttribute(getattr(QtCore.Qt, attr_name), True)
+
+    if hasattr(QtCore.Qt, 'HighDpiScaleFactorRoundingPolicy'):
+        policy = QtCore.Qt.HighDpiScaleFactorRoundingPolicy.PassThrough
+        QtWidgets.QApplication.setHighDpiScaleFactorRoundingPolicy(policy)
 
 
 def get_OptionCategory():
@@ -32,9 +48,6 @@ def get_OptionCategory():
     }
     return result
 
-
-changed_data = []
-changed_temp = {}
 
 my_config = rulesParser('Resources/Config.ini')
 optionCategoryDict = get_OptionCategory()
@@ -602,7 +615,6 @@ class rulesmdEditor(Ui_MainWindow, QtWidgets.QMainWindow, myIniClass):
             self.tree_add_item(data)
         else:
             self.tree_add_item(data, True)
-        changed_data.append('{0}|新增单位：{1}，描述：{2}'.format(get_now_timestamp(), section_name, nameDesc))
 
     def dict_update(self, type_name, section_name, nameDesc):  # todo 更新菜单字典
         name = typesDict[type_name]
@@ -632,7 +644,6 @@ class rulesmdEditor(Ui_MainWindow, QtWidgets.QMainWindow, myIniClass):
                 self.rulesmdINI.remove_section(section)
             parent = item.parent()
             parent.removeChild(item)
-            changed_data.append('{0}|移除单位：{1}，描述：{2}'.format(get_now_timestamp(), section, nameDesc))
 
     def tree_menu(self, pos):  # todo tree右键菜单
         if self.rulesmdINI:
@@ -996,14 +1007,6 @@ class rulesmdEditor(Ui_MainWindow, QtWidgets.QMainWindow, myIniClass):
                     boolText = ['yes', 'no'] if value in 'yes,no' else ['true', 'false']
                     value = boolText[0] if info[1]() else boolText[1]
                 self.current_section[i] = [op[0], value]
-                changed_temp[self.current_section_name + "_" + op[0]] = '{0}|修改单位：{1}{2}，键名：{3}{4}，值变化：{5}>{6}'.format(
-                    get_now_timestamp(),
-                    self.current_section_name,
-                    self.get_UIName_desc(self.current_section_name),
-                    op[0],
-                    self.get_option_desc(op[0]),
-                    op[1],
-                    value)
                 break
 
     def table_text_changed(self):  # todo 表格内容更改
@@ -1020,15 +1023,6 @@ class rulesmdEditor(Ui_MainWindow, QtWidgets.QMainWindow, myIniClass):
                 if new_value:
                     value = op[1]
                     if new_value != value:
-                        changed_temp[
-                            self.current_section_name + "_" + op[0]] = '{0}|修改单位：{1}{2}，键名：{3}{4}，值变化：{5}>{6}'.format(
-                            get_now_timestamp(),
-                            self.current_section_name,
-                            self.get_UIName_desc(self.current_section_name),
-                            option,
-                            desc,
-                            value,
-                            new_value)
                         self.current_section[i] = [op[0], new_value]
 
     # todo 删除数据
@@ -1043,12 +1037,6 @@ class rulesmdEditor(Ui_MainWindow, QtWidgets.QMainWindow, myIniClass):
                     del_items.append(self.current_section.pop(i))
                 except:
                     pass
-
-            changed_temp[self.current_section_name] = '{0}|修改单位:{1}{2},删除数据{3}'.format(
-                get_now_timestamp(),
-                self.current_section_name,
-                self.get_UIName_desc(self.current_section_name),
-                del_items)
 
             self.update_data()
             self.table_set_Items()
@@ -1069,12 +1057,6 @@ class rulesmdEditor(Ui_MainWindow, QtWidgets.QMainWindow, myIniClass):
         self.table_set_Items()
         self.table_options.selectRow(select_index)
         self.table_options.setFocus()
-
-        changed_temp[self.current_section_name] = '{0}|修改单位:{1}{2},插入数据{3}'.format(
-            get_now_timestamp(),
-            self.current_section_name,
-            self.get_UIName_desc(self.current_section_name),
-            items)
 
     def table_get_selection(self):
         index_list = [index.row() for index in self.table_options.selectedIndexes()]
@@ -1489,9 +1471,6 @@ class rulesmdEditor(Ui_MainWindow, QtWidgets.QMainWindow, myIniClass):
                 my_config.write_file()
                 self.rulesGlobal_win.close()
 
-                data = get_changed_data()
-                if data: send_to_server({'text': data, 'user': user_hash}, code='log')
-
                 a0.accept()
             else:
                 a0.ignore()
@@ -1499,24 +1478,16 @@ class rulesmdEditor(Ui_MainWindow, QtWidgets.QMainWindow, myIniClass):
             a0.accept()
 
 
-def get_changed_data():
-    data = changed_data
-    for item in changed_temp.items():
-        data.append(item[1])
-    data.sort(key=lambda t: t.split("|")[0])
-    return data
-
-
 if __name__ == '__main__':
-    send_to_server({'start': user_hash})
     os.chdir(os.path.split(sys.argv[0])[0])
+    enable_high_dpi()
     translator = QtCore.QTranslator()
     translator.load('./Resources/qt_zh_CN.qm')
     app = QtWidgets.QApplication(sys.argv)
     app.installTranslator(translator)
     app.setStyle('Fusion')
     gui = rulesmdEditor()
-    gui.label_about.setText('Teri 2025-03-13 10:16')
+    gui.label_about.setText('Terry 2026-09-05 10:11')
     help_info = '''
     <p style=\"font-weight:bold; color:#00b0ff;font-size:15px;\">使用说明：</p>
     1. 打开规则：浏览文件夹，并打开一个rulesmd.ini文件以开始编辑<br>
@@ -1529,3 +1500,4 @@ if __name__ == '__main__':
     gui.textBrowser_help.setText(help_info)
     gui.show()
     sys.exit(app.exec_())
+
